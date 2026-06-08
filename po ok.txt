@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Shaambhavi Sheet Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#21262d;
+  --border:#30363d;--accent:#2ea043;--accent2:#1f6feb;
+  --red:#da3633;--yellow:#d29922;--text:#e6edf3;--muted:#8b949e;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;min-height:100vh;overflow:hidden;}
+.topbar{
+  background:linear-gradient(90deg,#071a09,#0d1117);
+  border-bottom:2px solid #2ea04330;
+  padding:8px 14px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:200;gap:8px;flex-wrap:wrap;
+}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,#2ea043,#1a7a2e);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;box-shadow:0 2px 8px #2ea04344;}
+.logo-text{font-size:14px;font-weight:800;letter-spacing:-.3px;}
+.logo-sub{font-size:9px;color:var(--muted);margin-top:1px;}
+.topbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.badge{background:#2ea04318;border:1px solid #2ea04345;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;color:var(--accent);}
+.badge.loading{background:#d2992218;border-color:#d2992245;color:var(--yellow);}
+.badge.error{background:#da363318;border-color:#da363345;color:var(--red);}
+.btn-export{height:28px;padding:0 12px;border:1px solid #2ea04345;border-radius:7px;background:#2ea04312;color:var(--accent);font-family:var(--font);font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px;}
+.btn-export:hover{background:#2ea04328;border-color:var(--accent);}
+.btn-refresh{height:28px;padding:0 12px;border:1px solid #d2992245;border-radius:7px;background:#d2992212;color:var(--yellow);font-family:var(--font);font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px;position:relative;}
+.btn-refresh:hover{background:#d2992228;border-color:var(--yellow);}
+.btn-refresh.refreshing{opacity:.7;pointer-events:none;}
+.spin{display:inline-block;}
+.btn-refresh.refreshing .spin{animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* TOGGLE PANEL BUTTON */
+.btn-toggle-panel{
+  height:28px;padding:0 12px;
+  border:1px solid #58a6ff45;border-radius:7px;
+  background:#1f6feb18;color:#79c0ff;
+  font-family:var(--font);font-size:11px;font-weight:700;cursor:pointer;
+  transition:all .15s;display:flex;align-items:center;gap:5px;
+}
+.btn-toggle-panel:hover{background:#1f6feb30;border-color:#58a6ff;}
+.btn-toggle-panel.panel-hidden{background:#da363312;border-color:#da363345;color:#f85149;}
+
+/* COLLAPSIBLE TOP PANEL */
+.top-panels{
+  overflow:hidden;
+  transition:max-height .35s cubic-bezier(.4,0,.2,1), opacity .25s ease;
+  max-height:200px;
+  opacity:1;
+}
+.top-panels.collapsed{
+  max-height:0;
+  opacity:0;
+  pointer-events:none;
+}
+
+.main{padding:6px 14px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+.card-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+.connect-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.inp{height:30px;border:1px solid var(--border);border-radius:7px;padding:0 10px;font-size:12px;background:var(--surface2);color:var(--text);font-family:var(--font);outline:none;transition:border .15s;}
+.inp:focus{border-color:var(--accent);}
+#sheetLink{flex:1;min-width:200px;}
+#sheetNameInput{width:160px;}
+#savedSelect{width:160px;cursor:pointer;}
+.btn{height:30px;padding:0 14px;border:none;border-radius:7px;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:opacity .15s;}
+.btn:hover{opacity:.85;}
+.btn-g{background:var(--accent);color:#fff;}
+.btn-r{background:var(--red);color:#fff;}
+.btn-b{background:var(--accent2);color:#fff;}
+.btn-y{background:#9e6a03;color:#fff;}
+.info{margin-top:5px;font-size:10px;color:var(--muted);}
+
+/* REFRESH CARD */
+.refresh-card{background:var(--surface);border:1px solid #d2992235;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+.refresh-card .card-title{color:#d29922;}
+.refresh-url-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+#refreshUrlInput{flex:1;min-width:220px;border-color:#d2992235;}
+#refreshUrlInput:focus{border-color:var(--yellow);}
+.refresh-status{margin-top:6px;font-size:11px;padding:7px 12px;border-radius:7px;display:none;}
+.refresh-status.ok{background:#2ea04318;border:1px solid #2ea04335;color:#3fb950;display:block;}
+.refresh-status.err{background:#da363318;border:1px solid #da363335;color:#f85149;display:block;}
+.refresh-status.loading{background:#d2992218;border:1px solid #d2992235;color:#e3b341;display:block;}
+.url-saved-badge{display:none;margin-top:5px;font-size:10px;color:#3fb950;}
+.refresh-progress{height:2px;background:#d2992240;border-radius:2px;margin-top:6px;overflow:hidden;display:none;}
+.refresh-progress.active{display:block;}
+.refresh-progress-bar{height:100%;background:var(--yellow);width:0%;border-radius:2px;transition:width .3s;}
+
+/* TOOLBAR & BELOW */
+.pending-bar{background:#da363310;border:1px solid #da363335;border-radius:8px;padding:7px 12px;margin-bottom:8px;display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+.pending-bar.active{display:flex;}
+.pending-label{font-size:12px;font-weight:700;color:#f85149;}
+.pending-label .vname{color:var(--text);font-size:13px;}
+.toolbar{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;align-items:center;}
+.search-wrap{position:relative;}
+#searchBox{width:200px;font-family:var(--mono);font-size:11px;}
+.suggestions{position:absolute;top:33px;left:0;width:280px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;display:none;z-index:300;max-height:200px;overflow-y:auto;box-shadow:0 8px 28px #00000077;}
+.suggestions div{padding:7px 11px;font-size:11px;cursor:pointer;border-bottom:1px solid #21262d;display:flex;align-items:center;gap:6px;}
+.suggestions div:hover{background:var(--surface2);}
+.sug-icon{font-size:10px;color:var(--muted);}
+select.inp{cursor:pointer;}
+select.inp.filter-active{border-color:#2ea04388;background:#0c200f;color:#3fb950;font-weight:700;}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:5px;margin-bottom:8px;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;}
+.stat small{display:block;font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;}
+.stat h2{font-size:20px;font-weight:800;font-family:var(--mono);}
+.stat.s-green h2{color:#3fb950;}
+.stat.s-blue h2{color:#58a6ff;}
+.stat.s-red h2{color:#f85149;}
+.stat.s-yellow h2{color:#e3b341;}
+.table-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.tbl-info{padding:5px 12px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.table-wrap{overflow:auto;}
+table{border-collapse:collapse;width:100%;min-width:900px;}
+th{background:#0c1117;padding:7px 10px;font-size:10px;font-weight:800;text-align:left;position:sticky;top:0;z-index:99;border-bottom:2px solid var(--border);white-space:nowrap;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none;transition:color .1s;}
+th:hover{color:var(--text);}
+th .sa{margin-left:3px;font-size:9px;opacity:.3;transition:opacity .1s;}
+th.asc .sa,th.desc .sa{opacity:1;color:var(--accent);}
+td{padding:6px 10px;font-size:11px;border-bottom:1px solid #1c2128;white-space:nowrap;font-weight:500;vertical-align:middle;}
+tr:hover td{background:#1c2128;}
+.empty{padding:40px;text-align:center;font-size:13px;color:var(--muted);}
+.c-vendor{font-weight:700;color:#e6edf3;font-size:11px;}
+.c-pono{font-family:var(--mono);font-size:10px;color:#79c0ff;}
+.c-date{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.c-item{font-weight:600;}
+.c-size{font-family:var(--mono);font-size:11px;}
+.c-qty{font-family:var(--mono);font-weight:400;color:#79c0ff;}
+.c-recvqty{font-family:var(--mono);font-weight:400;color:#58a6ff;}
+.c-price{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.c-pendname{font-weight:600;color:#e3b341;font-size:11px;}
+.pq-btn{background:none;border:none;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:400;color:#f85149;padding:3px 8px;border-radius:5px;transition:background .12s;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;}
+.pq-btn:hover{background:#da363320;}
+.pq-btn::before{content:'↗';font-size:9px;opacity:.6;}
+.pq-zero{font-family:var(--mono);font-size:11px;color:#484f58;padding:3px 8px;}
+.pill{padding:2px 9px;border-radius:20px;font-size:10px;font-weight:800;display:inline-block;}
+.pill-recv{background:#2ea04318;color:#3fb950;border:1px solid #2ea04335;}
+.pill-pend{background:#da363318;color:#f85149;border:1px solid #da363335;}
+.pill-part{background:#1f6feb18;color:#79c0ff;border:1px solid #1f6feb35;}
+.c-num{color:#484f58;font-size:10px;font-family:var(--mono);}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:#484f58;}
+.toast{position:fixed;bottom:16px;right:16px;z-index:9999;padding:9px 16px;border-radius:8px;font-size:12px;font-weight:700;pointer-events:none;box-shadow:0 4px 20px #00000077;transform:translateY(60px);opacity:0;transition:all .25s;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.ok{background:#238636;color:#fff;}
+.toast.warn{background:#9e6a03;color:#fff;}
+.toast.err{background:#b91c1c;color:#fff;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">📋</div>
+    <div>
+      <div class="logo-text">Shaambhavi Sheet Manager</div>
+      <div class="logo-sub">Manufacturers Pvt. Ltd.</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="btn-toggle-panel" id="togglePanelBtn" onclick="toggleTopPanel()" title="Setup panels hide/unhide karo">
+      👁 Hide Setup
+    </button>
+    <button class="btn-refresh" id="refreshBtn" onclick="triggerRefresh()">
+      <span class="spin" id="refreshIcon">🔄</span> Refresh Expanded Data
+    </button>
+    <button class="btn-export" onclick="exportExcel()">⬇ Export Excel</button>
+    <div class="badge" id="badge">Ready</div>
+  </div>
+</div>
+
+<!-- COLLAPSIBLE TOP PANELS -->
+<div class="top-panels" id="topPanels">
+  <div class="main" style="padding-bottom:0;">
+
+    <div class="card">
+      <div class="card-title">📡 Google Sheet Connect</div>
+      <div class="connect-row">
+        <select class="inp" id="savedSelect" onchange="selectSaved()">
+          <option value="">📁 Saved Sheets</option>
+        </select>
+        <input class="inp" type="text" id="sheetLink" placeholder="Google Sheet Link paste karo..." />
+        <input class="inp" type="text" id="sheetNameInput" placeholder="Sheet Tab Name (e.g. EXPANDED DATA)" />
+        <button class="btn btn-g" onclick="saveSheet()">💾 Save</button>
+        <button class="btn btn-b" onclick="loadSheet()">▶ Load</button>
+        <button class="btn btn-r" onclick="deleteSaved()">🗑</button>
+      </div>
+      <div class="info" id="statusMsg">💡 Sheet public honi chahiye: File → Share → Anyone with link → Viewer</div>
+    </div>
+
+    <div class="refresh-card">
+      <div class="card-title">🔄 Refresh Expanded Data — Apps Script URL</div>
+      <div class="refresh-url-row">
+        <input class="inp" type="text" id="refreshUrlInput" placeholder="Apps Script Web App URL yahan paste karo (https://script.google.com/...)" oninput="autoSaveRefreshUrl()" />
+        <button class="btn btn-y" onclick="saveRefreshUrl()">💾 URL Save Karo</button>
+        <button class="btn" style="background:#9e6a03;color:#fff;" onclick="triggerRefresh()">▶ Abhi Refresh Karo</button>
+      </div>
+      <div class="url-saved-badge" id="urlSavedIndicator">✅ Apps Script URL saved hai — refresh pe bhi rahega</div>
+      <div class="refresh-progress" id="refreshProgress">
+        <div class="refresh-progress-bar" id="refreshProgressBar"></div>
+      </div>
+      <div class="refresh-status" id="refreshStatus"></div>
+    </div>
+
+  </div>
+</div>
+<!-- END COLLAPSIBLE -->
+
+<div class="main" id="mainContent">
+
+  <div class="pending-bar" id="pendingBar">
+    <div class="pending-label">🔴 Pending Filter Active — Vendor: <span class="vname" id="pendingVendorLabel"></span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span style="font-size:11px;color:var(--muted)" id="pendingCountLabel"></span>
+      <button class="btn btn-r" style="height:26px;font-size:11px;padding:0 12px;" onclick="clearPendingFilter()">✕ Filter Hatao</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <input class="inp" type="text" id="searchBox" placeholder="🔍 Search karo..." oninput="onSearch()" autocomplete="off" />
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+    <div class="search-wrap">
+      <input class="inp" type="text" id="slugSearchBox" placeholder="🔩 Slug search..." oninput="onSlugSearch()" autocomplete="off" style="width:150px;" />
+      <div class="suggestions" id="slugSuggestions"></div>
+    </div>
+    <select class="inp" id="fA" onchange="onFilterChange('fA')" title="Vendor"><option value="">Vendor</option></select>
+    <select class="inp" id="fC" onchange="onFilterChange('fC')" title="PO No"><option value="">PO No</option></select>
+    <select class="inp" id="fE" onchange="onFilterChange('fE')" title="Order Size"><option value="">Order Size</option></select>
+    <select class="inp" id="fG" onchange="onFilterChange('fG')" title="Recv Size"><option value="">Recv Size</option></select>
+    <select class="inp" id="fI" onchange="onFilterChange('fI')" title="Pending Item"><option value="">Pending Item</option></select>
+    <select class="inp" id="fSlug" onchange="onFilterChange('fSlug')" title="Pending Slug"><option value="">Pending Slug</option></select>
+    <select class="inp" id="fL" onchange="onFilterChange('fL')" title="Status"><option value="">Status</option></select>
+    <button class="btn btn-r" onclick="clearAll()" style="padding:0 10px;">✕ Reset</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><small>Total Rows</small><h2 id="sTotalRows">—</h2></div>
+    <div class="stat s-green"><small>Showing</small><h2 id="sFiltered">—</h2></div>
+    <div class="stat s-blue"><small>Total Order Qty</small><h2 id="sTotalQty">—</h2></div>
+    <div class="stat s-blue"><small>Received Qty</small><h2 id="sRecvQty">—</h2></div>
+    <div class="stat s-red"><small>Pending Qty</small><h2 id="sPendQty">—</h2></div>
+  </div>
+
+  <div class="table-box">
+    <div class="tbl-info">
+      <span id="tblLabel">Data load karein...</span>
+      <span style="color:var(--accent);font-weight:700;font-size:10px;">PENDING QTY pe click = vendor filter · Dropdown dobara click = clear</span>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead>
+          <tr id="headerRow">
+            <th data-k="">#</th>
+            <th data-k="vendor">VENDOR<span class="sa">⇅</span></th>
+            <th data-k="podate">PO DATE<span class="sa">⇅</span></th>
+            <th data-k="pono">PO NO<span class="sa">⇅</span></th>
+            <th data-k="item">ITEM<span class="sa">⇅</span></th>
+            <th data-k="ordersize">ORDER SIZE<span class="sa">⇅</span></th>
+            <th data-k="orderqty">ORDER QTY<span class="sa">⇅</span></th>
+            <th data-k="recvsize">RECV SIZE<span class="sa">⇅</span></th>
+            <th data-k="recvqty">RECV QTY<span class="sa">⇅</span></th>
+            <th data-k="pendname">PENDING ITEM<span class="sa">⇅</span></th>
+            <th data-k="pendqty">PENDING QTY ↓<span class="sa">⇅</span></th>
+            <th data-k="price">PRICE<span class="sa">⇅</span></th>
+            <th data-k="status">PENDING / RECEIVED<span class="sa">⇅</span></th>
+            <th data-k="orderslug">ORDER SLUG<span class="sa">⇅</span></th>
+            <th data-k="totalorderqty">T. ORDER QTY<span class="sa">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="15" class="empty">⬆ Upar se sheet load karein</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let allData=[], headers=[], filteredData=[];
+let COL={vendor:0,podate:1,pono:2,item:3,ordersize:4,orderqty:5,recvsize:6,recvqty:7,pendname:8,pendqty:9,price:10,status:11};
+let pendingVendorFilter=null, savedList=[];
+let sortKey=null, sortDir=1;
+let searchTimer=null, rafId=null;
+const FILTER_IDS=['fA','fC','fE','fG','fI','fSlug','fL'];
+
+// ── PANEL HIDE/UNHIDE ──────────────────────────────────────────
+let panelVisible = true;
+
+function toggleTopPanel(){
+  const panels = document.getElementById('topPanels');
+  const btn = document.getElementById('togglePanelBtn');
+  panelVisible = !panelVisible;
+  if(panelVisible){
+    panels.classList.remove('collapsed');
+    btn.textContent = '👁 Hide Setup';
+    btn.classList.remove('panel-hidden');
+    localStorage.setItem('smv2_panel_visible','1');
+  } else {
+    panels.classList.add('collapsed');
+    btn.textContent = '📋 Show Setup';
+    btn.classList.add('panel-hidden');
+    localStorage.setItem('smv2_panel_visible','0');
+    // table ko zyada height do
+  }
+  recalcTableHeight();
+}
+
+function recalcTableHeight(){
+  const tw = document.getElementById('tableWrap');
+  const topbarH = document.querySelector('.topbar').offsetHeight;
+  const mainContent = document.getElementById('mainContent');
+  const panelsH = panelVisible ? document.getElementById('topPanels').scrollHeight : 0;
+  const usedH = topbarH + panelsH + 8;
+  // toolbar + stats + tblinfo + padding approx
+  const contentAboveTable = 120;
+  const availH = window.innerHeight - usedH - contentAboveTable;
+  tw.style.maxHeight = Math.max(availH, 200) + 'px';
+}
+
+// ── REFRESH URL PERSISTENCE ────────────────────────────────────
+function saveRefreshUrl(){
+  const url = document.getElementById('refreshUrlInput').value.trim();
+  if(!url){ alert('Apps Script URL daalo pehle'); return; }
+  if(!url.startsWith('https://script.google.com/')){
+    toast('⚠ Yeh Google Sheet URL hai — Apps Script Web App URL chahiye (Extensions → Apps Script → Deploy)','warn');
+    return;
+  }
+  localStorage.setItem('smv2_refresh_url', url);
+  document.getElementById('urlSavedIndicator').style.display='block';
+  toast('✅ Apps Script URL save ho gaya!','ok');
+}
+
+function autoSaveRefreshUrl(){
+  const url = document.getElementById('refreshUrlInput').value.trim();
+  if(url) localStorage.setItem('smv2_refresh_url', url);
+}
+
+function loadRefreshUrl(){
+  const saved = localStorage.getItem('smv2_refresh_url') || '';
+  if(saved){
+    document.getElementById('refreshUrlInput').value = saved;
+    document.getElementById('urlSavedIndicator').style.display='block';
+  }
+}
+
+// ── REFRESH TRIGGER ───────────────────────────────────────────
+async function triggerRefresh(){
+  let url = document.getElementById('refreshUrlInput').value.trim();
+  if(!url) url = localStorage.getItem('smv2_refresh_url') || '';
+  if(!url){
+    toast('⚠ Pehle Apps Script URL daalo aur save karo','warn');
+    if(!panelVisible) toggleTopPanel();
+    document.getElementById('refreshUrlInput').focus();
+    return;
+  }
+  const btn=document.getElementById('refreshBtn');
+  const icon=document.getElementById('refreshIcon');
+  btn.classList.add('refreshing'); icon.textContent='⏳';
+  const statusEl=document.getElementById('refreshStatus');
+  const progress=document.getElementById('refreshProgress');
+  const bar=document.getElementById('refreshProgressBar');
+  statusEl.className='refresh-status loading';
+  statusEl.textContent='⏳ PO Web se data le raha hai aur EXPANDED DATA mein likh raha hai...';
+  progress.classList.add('active');
+  let pct=0;
+  const ticker=setInterval(()=>{pct=Math.min(pct+Math.random()*12,85);bar.style.width=pct+'%';},300);
+  try{
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),30000);
+    const res=await fetch(url,{method:'GET',signal:controller.signal});
+    clearTimeout(timeout);clearInterval(ticker);bar.style.width='100%';
+    let result;
+    try{result=await res.json();}catch(e){result={success:true,message:'✅ Refresh ho gaya!',rowsRefreshed:'?'};}
+    setTimeout(()=>{progress.classList.remove('active');bar.style.width='0%';},1000);
+    if(result.success){
+      statusEl.className='refresh-status ok';
+      statusEl.textContent=`${result.message} · ${result.rowsRefreshed} rows · ${result.timestamp||''}`;
+      toast('✅ EXPANDED DATA refresh ho gayi! Ab Load ho rahi hai...','ok');
+      setTimeout(()=>loadSheet(),1500);
+    }else{
+      statusEl.className='refresh-status err';
+      statusEl.textContent=result.message||'❌ Kuch gadbad ho gayi';
+      toast('❌ Refresh failed','warn');
+    }
+  }catch(err){
+    clearInterval(ticker);bar.style.width='0%';progress.classList.remove('active');
+    if(err.name==='AbortError'){
+      statusEl.className='refresh-status err';
+      statusEl.textContent='❌ Timeout — 30s mein response nahi aaya';
+      toast('❌ Timeout','warn');
+    }else{
+      statusEl.className='refresh-status loading';
+      statusEl.textContent='⏳ fire-and-forget try kar raha hai...';
+      progress.classList.add('active');bar.style.width='50%';
+      try{
+        await fetch(url,{method:'GET',mode:'no-cors'});
+        bar.style.width='100%';
+        setTimeout(()=>{progress.classList.remove('active');bar.style.width='0%';},1000);
+        statusEl.className='refresh-status ok';
+        statusEl.textContent='✅ Refresh request bhej diya! Sheet reload ho rahi hai...';
+        toast('🔄 Request bheja, 3s mein reload','ok');
+        setTimeout(()=>loadSheet(),3000);
+      }catch(e2){
+        bar.style.width='0%';progress.classList.remove('active');
+        statusEl.className='refresh-status err';
+        statusEl.textContent='❌ Connection error: '+err.message;
+        toast('❌ Error','warn');
+      }
+    }
+  }
+  btn.classList.remove('refreshing');icon.textContent='🔄';
+}
+
+// ── FILTER SELECTS ─────────────────────────────────────────────
+function initToggleSelects(){
+  FILTER_IDS.forEach(id=>{
+    const sel=document.getElementById(id);
+    let _prev='';
+    sel.addEventListener('mousedown',()=>{ _prev=sel.value; });
+    sel.addEventListener('change',()=>{ updateFilterStyle(id); scheduleRender(); });
+    sel.addEventListener('click',()=>{
+      if(sel.value===_prev&&_prev!==''){sel.value='';updateFilterStyle(id);scheduleRender();toast('✕ Filter hata diya','warn');}
+      _prev=sel.value;
+    });
+  });
+}
+function updateFilterStyle(id){const s=document.getElementById(id);s.classList.toggle('filter-active',!!(s.value&&s.value!==''));}
+function onFilterChange(id){updateFilterStyle(id);scheduleRender();}
+
+// ── WINDOW ONLOAD ──────────────────────────────────────────────
+window.onload=()=>{
+  // Restore panel visibility
+  const pv = localStorage.getItem('smv2_panel_visible');
+  if(pv==='0'){
+    panelVisible=true; // force so toggle flips it
+    toggleTopPanel();
+  }
+
+  loadSavedList();
+  initToggleSelects();
+  loadRefreshUrl();
+
+  // Auto-load last sheet
+  const last=localStorage.getItem('smv2_last');
+  if(last){
+    try{
+      const {link,name}=JSON.parse(last);
+      document.getElementById('sheetLink').value=link;
+      document.getElementById('sheetNameInput').value=name;
+      loadSheet();
+    }catch(e){}
+  }
+
+  // Recalc table height on resize
+  window.addEventListener('resize', recalcTableHeight);
+  setTimeout(recalcTableHeight, 400);
+
+  // Sort headers
+  document.getElementById('headerRow').addEventListener('click',e=>{
+    const th=e.target.closest('th[data-k]');if(!th||!th.dataset.k) return;
+    const k=th.dataset.k;if(sortKey===k) sortDir*=-1;else{sortKey=k;sortDir=1;}
+    document.querySelectorAll('#headerRow th').forEach(t=>{t.classList.remove('asc','desc');const sp=t.querySelector('.sa');if(sp)sp.textContent='⇅';});
+    th.classList.add(sortDir===1?'asc':'desc');const sp=th.querySelector('.sa');if(sp)sp.textContent=sortDir===1?'▲':'▼';
+    scheduleRender();
+  });
+};
+
+// ── SAVED SHEETS ───────────────────────────────────────────────
+function loadSavedList(){
+  savedList=JSON.parse(localStorage.getItem('smv2_sheets')||'[]');
+  const sel=document.getElementById('savedSelect');
+  sel.innerHTML='<option value="">📁 Saved Sheets</option>';
+  savedList.forEach((s,i)=>sel.innerHTML+=`<option value="${i}">${esc(s.name)}</option>`);
+}
+function saveSheet(){
+  const link=document.getElementById('sheetLink').value.trim();
+  const name=document.getElementById('sheetNameInput').value.trim();
+  if(!link||!name){alert('Link aur Sheet name dono daalo');return;}
+  savedList=JSON.parse(localStorage.getItem('smv2_sheets')||'[]');
+  if(savedList.find(x=>x.link===link&&x.name===name)){toast('⚠ Already saved!','warn');return;}
+  savedList.push({link,name});localStorage.setItem('smv2_sheets',JSON.stringify(savedList));loadSavedList();toast('✅ Sheet save ho gayi!','ok');
+}
+function selectSaved(){
+  const i=document.getElementById('savedSelect').value;if(i==='') return;
+  const s=savedList[i];document.getElementById('sheetLink').value=s.link;document.getElementById('sheetNameInput').value=s.name;loadSheet();
+}
+function deleteSaved(){
+  const i=document.getElementById('savedSelect').value;if(i===''){alert('Pehle ek sheet select karo');return;}
+  savedList.splice(i,1);localStorage.setItem('smv2_sheets',JSON.stringify(savedList));loadSavedList();toast('🗑 Deleted','warn');
+}
+
+// ── LOAD SHEET ─────────────────────────────────────────────────
+function getSheetId(url){if(url.includes('/d/')){return url.split('/d/')[1].split('/')[0];}return url;}
+
+async function loadSheet(){
+  const link=document.getElementById('sheetLink').value.trim();
+  const name=document.getElementById('sheetNameInput').value.trim();
+  if(!link||!name) return;
+  setBadge('loading','⏳ Loading...');setStatus('⏳ Data load ho raha hai...');
+  try{
+    const id=getSheetId(link);
+    const url=`https://opensheet.elk.sh/${id}/${encodeURIComponent(name)}`;
+    const res=await fetch(url);const data=await res.json();
+    if(!Array.isArray(data)||!data.length) throw new Error('No data');
+    headers=Object.keys(data[0]);detectCols(headers);
+    const usedHeaders=headers.slice(0,14);
+    allData=data.map(r=>{
+      const sliced={};
+      usedHeaders.forEach(h=>{sliced[h]=r[h]??'';});
+      sliced._s=usedHeaders.map(h=>String(r[h]||'')).join('\x00').toLowerCase();
+      return sliced;
+    });
+    filteredData=allData;pendingVendorFilter=null;sortKey=null;sortDir=1;
+    localStorage.setItem('smv2_last',JSON.stringify({link,name}));
+    buildPoQtyMap();buildFilters();scheduleRender();updateStats(filteredData);
+    setBadge('ok',`✓ ${data.length} rows`);setStatus(`✅ ${data.length} rows loaded — "${name}"`);
+    document.getElementById('tblLabel').textContent=`${data.length} rows · "${name}"`;
+    // Always restore refresh URL after load
+    loadRefreshUrl();
+    setTimeout(recalcTableHeight, 100);
+  }catch(e){
+    setBadge('error','❌ Error');
+    setStatus('❌ Sheet public karo ya link/name check karo');
+  }
+}
+
+// ── COLUMN DETECTION ───────────────────────────────────────────
+function detectCols(h){
+  COL={};
+  const map={
+    vendor:[/VENDOR/],
+    podate:[/PO\s*DATE/,/PODATE/,/DATE/],
+    pono:[/PO\s*NO/,/PONO/,/PO\s*NUMBER/],
+    item:[/^ITEM$/,/ITEM\s*NAME/],
+    ordersize:[/ORDER\s*SIZE/],
+    orderqty:[/ORDER\s*QTY/,/ORDER\s*QUANTITY/],
+    recvsize:[/RECEIVED\s*SIZE/,/RECV\s*SIZE/],
+    recvqty:[/RECEIVED\s*QTY/,/RECV\s*QTY/,/RECEIVED\s*QUANTITY/],
+    pendname:[/PENDING\s*ITEM/,/PENDING\s*NAME/,/PENDING\s*SLUG/],
+    pendqty:[/PENDING\s*QTY/,/PENDING\s*QUANTITY/],
+    price:[/^PRICE$/,/RATE/],
+    status:[/PENDING\s*\/\s*RECEIVED/,/STATUS/,/PENDING.RECEIVED/],
+    orderslug:[/ORDER\s*SLUG/,/ORDERSLUG/],
+    totalorderqty:[/T\.?TAL\s*ORDER\s*QTY/,/TOTAL\s*ORDER\s*QTY/]
+  };
+  h.slice(0,14).forEach((col)=>{
+    const u=col.toUpperCase().trim();
+    for(const [key,patterns] of Object.entries(map)){
+      if(!COL[key]&&patterns.some(p=>p.test(u))){ COL[key]=col; }
+    }
+  });
+  // fallback by position
+  const fallback=['vendor','podate','pono','item','ordersize','orderqty','recvsize','recvqty','pendname','pendqty','price','status','orderslug','totalorderqty'];
+  fallback.forEach((k,i)=>{ if(!COL[k]&&h[i]) COL[k]=h[i]; });
+}
+
+// ── FILTER & RENDER ────────────────────────────────────────────
+function runFilter(){
+  const text=document.getElementById('searchBox').value.toLowerCase().trim();
+  const fA=document.getElementById('fA').value,fC=document.getElementById('fC').value,
+        fE=document.getElementById('fE').value,fG=document.getElementById('fG').value,
+        fI=document.getElementById('fI').value,fSlug=document.getElementById('fSlug').value,
+        fL=document.getElementById('fL').value;
+  const slugText=document.getElementById('slugSearchBox').value.toLowerCase().trim();
+  let data=allData;
+  if(text) data=data.filter(r=>r._s.includes(text));
+  if(fA) data=data.filter(r=>r[COL.vendor]===fA);
+  if(fC) data=data.filter(r=>r[COL.pono]===fC);
+  if(fE) data=data.filter(r=>r[COL.ordersize]===fE);
+  if(fG) data=data.filter(r=>r[COL.recvsize]===fG);
+  if(fI) data=data.filter(r=>r[COL.pendname]===fI);
+  if(fSlug) data=data.filter(r=>r[COL.pendname]===fSlug);
+  if(slugText) data=data.filter(r=>isSlug(String(r[COL.pendname]||''))&&String(r[COL.pendname]||'').toLowerCase().includes(slugText));
+  if(fL) data=data.filter(r=>r[COL.status]===fL);
+  if(pendingVendorFilter) data=data.filter(r=>r[COL.vendor]===pendingVendorFilter&&parseNum(r[COL.pendqty])>0);
+  if(sortKey&&COL[sortKey]){
+    const col=COL[sortKey];const s=data.length?data[0][col]:'';
+    const isNum=!isNaN(parseFloat(String(s).replace(/,/g,'')));
+    data=[...data].sort((a,b)=>{
+      const av=isNum?parseNum(a[col]):String(a[col]||'').toLowerCase();
+      const bv=isNum?parseNum(b[col]):String(b[col]||'').toLowerCase();
+      return av<bv?-sortDir:av>bv?sortDir:0;
+    });
+  }
+  filteredData=data;return data;
+}
+
+function scheduleRender(){
+  if(rafId) cancelAnimationFrame(rafId);
+  rafId=requestAnimationFrame(()=>{
+    const data=runFilter();
+    renderTable(data);updateStats(data);refreshDropdowns(data);
+    if(pendingVendorFilter) document.getElementById('pendingCountLabel').textContent=`${data.length} pending rows found`;
+  });
+}
+
+let _poQtyMap={};
+function buildPoQtyMap(){
+  _poQtyMap={};
+  for(let i=0;i<allData.length;i++){
+    const r=allData[i];const po=String(r[COL.pono]||'').trim();if(!po) continue;
+    const itemVal=(r[COL.ordersize]&&String(r[COL.ordersize]).trim())?String(r[COL.ordersize]).trim():String(r[COL.recvsize]||'').trim();
+    const key=po+'||'+itemVal;const qty=parseNum(r[COL.orderqty]);
+    if(!_poQtyMap[key]) _poQtyMap[key]=0;if(qty>0) _poQtyMap[key]+=qty;
+  }
+}
+
+function renderTable(data){
+  const tbody=document.getElementById('tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="15" class="empty">🔍 Koi data nahi mila — filters reset karein</td></tr>';document.getElementById('tblLabel').textContent='0 rows';return;}
+  document.getElementById('tblLabel').textContent=`${data.length} rows showing`;
+  const {vendor,podate,pono,item,ordersize,orderqty,recvsize,recvqty,pendname,pendqty,price,status}=COL;
+  const parts=new Array(data.length);
+  for(let i=0;i<data.length;i++){
+    const r=data[i];
+    const pq=String(r[pendqty]||'').trim();const pqNum=parseNum(pq);const vd=esc(r[vendor]||'');
+    const pqCell=pqNum>0
+      ?`<button class="pq-btn" onclick="filterByVendorPending(this.dataset.v)" data-v="${vd}">${esc(pq)}</button>`
+      :`<span class="pq-zero">—</span>`;
+    const st=String(r[status]||'').trim().toLowerCase();let pillHtml='';
+    if(st){
+      if(st.includes('receiv')||st==='received') pillHtml=`<span class="pill pill-recv">Received</span>`;
+      else if(st.includes('pend')||st==='pending') pillHtml=`<span class="pill pill-pend">Pending</span>`;
+      else if(st.includes('part')) pillHtml=`<span class="pill pill-part">Partial</span>`;
+      else pillHtml=`<span class="pill pill-pend">${esc(r[status]||'')}</span>`;
+    }
+    const oSlugVal=(r[COL.ordersize]&&String(r[COL.ordersize]).trim())?String(r[COL.ordersize]).trim():(r[COL.recvsize]&&String(r[COL.recvsize]).trim()?String(r[COL.recvsize]).trim():'');
+    const oSlug=esc(oSlugVal);
+    const poKey=String(r[COL.pono]||'').trim();
+    const mapKey=poKey+'||'+oSlugVal;
+    const totQtyVal=mapKey&&_poQtyMap[mapKey]?_poQtyMap[mapKey]:'';
+    parts[i]=`<tr>
+      <td class="c-num">${i+1}</td>
+      <td class="c-vendor">${vd}</td>
+      <td class="c-date">${esc(r[podate]||'')}</td>
+      <td class="c-pono">${esc(r[pono]||'')}</td>
+      <td class="c-item">${esc(r[item]||'')}</td>
+      <td class="c-size">${esc(r[ordersize]||'')}</td>
+      <td class="c-qty">${esc(r[orderqty]||'')}</td>
+      <td class="c-size">${esc(r[recvsize]||'')}</td>
+      <td class="c-recvqty">${esc(r[recvqty]||'')}</td>
+      <td class="c-pendname">${esc(r[pendname]||'')}</td>
+      <td>${pqCell}</td>
+      <td class="c-price">${esc(r[price]||'')}</td>
+      <td>${pillHtml||esc(r[status]||'')}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:#56d364;">${oSlug}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:#e3b341;">${esc(String(totQtyVal))}</td>
+    </tr>`;
+  }
+  tbody.innerHTML=parts.join('');
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function filterByVendorPending(vendor){
+  pendingVendorFilter=vendor;
+  document.getElementById('fSlug').value='';document.getElementById('fI').value='';
+  document.getElementById('slugSearchBox').value='';
+  document.getElementById('slugSuggestions').style.display='none';
+  document.getElementById('pendingBar').classList.add('active');
+  document.getElementById('pendingVendorLabel').textContent=vendor;
+  FILTER_IDS.forEach(updateFilterStyle);scheduleRender();
+}
+function clearPendingFilter(){pendingVendorFilter=null;document.getElementById('pendingBar').classList.remove('active');scheduleRender();}
+
+function isSlug(v){if(!v||!v.trim()) return false;return /^\d+(\.\d+)?X\d+(\.\d+)?(X\d+(\.\d+)?)?$/i.test(v.trim());}
+
+function buildFilters(){refreshDropdowns(allData);}
+function refreshDropdowns(base){
+  const cfg=[
+    {id:'fA',col:COL.vendor,ph:'Vendor',slug:false},
+    {id:'fC',col:COL.pono,ph:'PO No',slug:false},
+    {id:'fE',col:COL.ordersize,ph:'Order Size',slug:false},
+    {id:'fG',col:COL.recvsize,ph:'Recv Size',slug:false},
+    {id:'fI',col:COL.pendname,ph:'Pending Item',slug:false},
+    {id:'fSlug',col:COL.pendname,ph:'Pending Slug',slug:true},
+    {id:'fL',col:COL.status,ph:'Status',slug:false}
+  ];
+  cfg.forEach(({id,col,ph,slug})=>{
+    if(!col) return;const sel=document.getElementById(id);const cur=sel.value;
+    let vals;
+    if(slug) vals=[...new Set(base.map(r=>r[col]).filter(v=>v&&isSlug(String(v))))].sort();
+    else vals=[...new Set(base.map(r=>r[col]).filter(v=>v&&String(v).trim()!=''))].sort();
+    let html=`<option value="">${ph}</option>`;
+    vals.forEach(v=>html+=`<option value="${esc(String(v))}">${esc(String(v))}</option>`);
+    sel.innerHTML=html;
+    if(cur&&vals.includes(cur)) sel.value=cur;
+    updateFilterStyle(id);
+  });
+}
+
+function onSearch(){clearTimeout(searchTimer);searchTimer=setTimeout(()=>{buildSugg();scheduleRender();},60);}
+function clearAll(){
+  document.getElementById('searchBox').value='';
+  FILTER_IDS.forEach(id=>{document.getElementById(id).value='';updateFilterStyle(id);});
+  document.getElementById('slugSearchBox').value='';
+  document.getElementById('slugSuggestions').style.display='none';
+  document.getElementById('suggestions').style.display='none';
+  pendingVendorFilter=null;sortKey=null;sortDir=1;
+  document.querySelectorAll('#headerRow th').forEach(t=>{t.classList.remove('asc','desc');const sp=t.querySelector('.sa');if(sp)sp.textContent='⇅';});
+  document.getElementById('pendingBar').classList.remove('active');
+  filteredData=allData;scheduleRender();
+}
+
+const SUGG_EXCLUDE=['pendqty','orderqty','recvqty','price'];
+function buildSugg(){
+  const text=document.getElementById('searchBox').value.toLowerCase().trim();
+  const sug=document.getElementById('suggestions');
+  if(!text){sug.style.display='none';return;}
+  const matches=[],seen=new Set();
+  outer:for(let i=0;i<allData.length;i++){
+    const r=allData[i];
+    for(const k of Object.keys(COL)){
+      if(k.startsWith('_')||SUGG_EXCLUDE.includes(k)) continue;
+      const col=COL[k];if(!col) continue;
+      const v=r[col];if(!v) continue;
+      const vs=String(v);
+      if(vs.toLowerCase().includes(text)&&!seen.has(vs)&&vs.trim()){seen.add(vs);matches.push(vs);if(matches.length>=8) break outer;}
+    }
+  }
+  sug.innerHTML=matches.map(m=>`<div onclick="pickSugg(this.dataset.v)" data-v="${esc(m)}"><span class="sug-icon">🔍</span>${esc(m)}</div>`).join('');
+  sug.style.display=matches.length?'block':'none';
+}
+function pickSugg(v){document.getElementById('searchBox').value=v;document.getElementById('suggestions').style.display='none';scheduleRender();}
+
+let slugSearchTimer=null;
+function onSlugSearch(){clearTimeout(slugSearchTimer);slugSearchTimer=setTimeout(()=>{buildSlugSugg();scheduleRender();},60);}
+function buildSlugSugg(){
+  const text=document.getElementById('slugSearchBox').value.toLowerCase().trim();
+  const sug=document.getElementById('slugSuggestions');
+  if(!text){sug.style.display='none';return;}
+  const matches=[],seen=new Set();
+  for(let i=0;i<allData.length;i++){
+    const v=allData[i][COL.pendname];if(!v) continue;
+    const vs=String(v);
+    if(isSlug(vs)&&vs.toLowerCase().includes(text)&&!seen.has(vs)){seen.add(vs);matches.push(vs);if(matches.length>=8) break;}
+  }
+  sug.innerHTML=matches.map(m=>`<div onclick="pickSlugSugg(this.dataset.v)" data-v="${esc(m)}"><span class="sug-icon">🔩</span>${esc(m)}</div>`).join('');
+  sug.style.display=matches.length?'block':'none';
+}
+function pickSlugSugg(v){document.getElementById('slugSearchBox').value=v;document.getElementById('slugSuggestions').style.display='none';scheduleRender();}
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.search-wrap')){
+    document.getElementById('suggestions').style.display='none';
+    document.getElementById('slugSuggestions').style.display='none';
+  }
+});
+
+// NAYA - sahi
+function updateStats(data){
+  document.getElementById('sTotalRows').textContent=allData.length.toLocaleString('en-IN');
+  document.getElementById('sFiltered').textContent=data.length.toLocaleString('en-IN');
+  let tq=0,rq=0;
+  for(let i=0;i<data.length;i++){
+    const r=data[i];
+    tq+=parseNum(r[COL.orderqty]);
+    rq+=parseNum(r[COL.recvqty]);
+  }
+  const pq=Math.max(0, tq-rq);
+  document.getElementById('sTotalQty').textContent=tq.toLocaleString('en-IN');
+  document.getElementById('sRecvQty').textContent=rq.toLocaleString('en-IN');
+  document.getElementById('sPendQty').textContent=pq.toLocaleString('en-IN');
+}
+function parseNum(v){return parseFloat(String(v||0).replace(/,/g,''))||0;}
+
+function exportExcel(){
+  if(!filteredData.length){toast('⚠ Export ke liye koi data nahi','warn');return;}
+  const btn=document.getElementById('exportBtn');
+  if(btn){btn.textContent='⏳ Exporting...';btn.style.opacity='.6';}
+  setTimeout(()=>{
+    try{
+      const colKeys=['vendor','podate','pono','item','ordersize','orderqty','recvsize','recvqty','pendname','pendqty','price','status','orderslug','totalorderqty'];
+      const colLabels=['VENDOR','PO DATE','PO NO','ITEM','ORDER SIZE','ORDER QTY','RECEIVED SIZE','RECEIVED QTY','PENDING ITEM NAME','PENDING QTY','PRICE','PENDING / RECEIVED','ORDER SLUG','TOTAL ORDER QTY'];
+      const rows=filteredData.map((r,i)=>{const obj={'#':i+1};colKeys.forEach((k,j)=>{obj[colLabels[j]]=r[COL[k]]??'';});return obj;});
+      const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(rows);
+      ws['!cols']=[{wch:4},{wch:28},{wch:20},{wch:20},{wch:14},{wch:12},{wch:12},{wch:12},{wch:12},{wch:18},{wch:12},{wch:8},{wch:18},{wch:14},{wch:16}];
+      const sName=(document.getElementById('sheetNameInput').value.trim()||'Data').substring(0,31);
+      XLSX.utils.book_append_sheet(wb,ws,sName);
+      const now=new Date();const d=`${String(now.getDate()).padStart(2,'0')}-${String(now.getMonth()+1).padStart(2,'0')}-${now.getFullYear()}`;
+      const suffix=pendingVendorFilter?`_Pending_${pendingVendorFilter.substring(0,15)}`:'';
+      XLSX.writeFile(wb,`Shaambhavi_${sName}${suffix}_${d}.xlsx`);
+      toast(`✅ ${filteredData.length} rows exported!`,'ok');
+    }catch(e){toast('❌ Export failed','warn');}
+    if(btn){btn.innerHTML='⬇ Export Excel';btn.style.opacity='';}
+  },10);
+}
+
+function setBadge(type,text){const b=document.getElementById('badge');b.textContent=text;b.className='badge'+(type==='loading'?' loading':type==='error'?' error':'');}
+function setStatus(msg){document.getElementById('statusMsg').textContent=msg;}
+let _tt;
+function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),3500);}
+</script>
+</body>
+</html>
+Developer jaipal
